@@ -328,7 +328,7 @@ export function DrawWorkshopSection({
               <div className="flex items-center gap-2 text-[#123C2D]">
                 <CheckCircle2 className="h-5 w-5 text-[#123C2D]" aria-hidden="true" />
                 <h3 className="font-display text-lg font-bold">
-                  Draw Complete — {drawResultBanner.createdCount} Assignment(s)
+                  Draw Complete: {drawResultBanner.createdCount} Assignment(s)
                   Created
                 </h3>
               </div>

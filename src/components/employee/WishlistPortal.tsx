@@ -520,7 +520,7 @@ export function WishlistPortal({
                     }`}
                   >
                     {savedResponse.availability === "AVAILABLE"
-                      ? "Available — Count me in!"
+                      ? "Available (Count me in!)"
                       : "Unavailable for 25 Dec 2026"}
                   </span>
                 </div>
@@ -802,7 +802,7 @@ export function WishlistPortal({
                     </div>
 
                     <p className="text-xs text-[#10221C]/75">
-                      Pick as many categories as you like — no limit!
+                      Pick as many categories as you like, with no limit!
                     </p>
 
                     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

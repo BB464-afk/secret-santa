@@ -161,7 +161,7 @@ export const DEFAULT_GIFT_CATEGORIES: DefaultCategorySeed[] = [
   {
     id: "other",
     name: "Other",
-    description: "Something specific — I'll mention it in my note!",
+    description: "Something specific that I'll mention in my note!",
     iconKey: "star",
     sortOrder: 20,
   },
@@ -180,4 +180,4 @@ Here are a few things on their Christmas wishlist:
 
 Remember, it's a SECRET! 🤫
 Happy gifting and Merry Christmas! 🌟❄️
-— Team Secret Santa`;
+- Team Secret Santa`;

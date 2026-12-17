@@ -143,7 +143,7 @@ export function MessageCenterSection({
                   <div className="mt-3 flex items-center gap-2 rounded-xl bg-[#A61B29]/10 px-3 py-2 text-xs font-semibold text-[#A61B29]">
                     <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
                     <span>
-                      Assignment or recipient wishlist updated — re-copy &amp;
+                      Assignment or recipient wishlist updated. Re-copy &amp;
                       share!
                     </span>
                   </div>

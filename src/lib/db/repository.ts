@@ -908,7 +908,7 @@ export class SecretSantaRepository {
               : "AVAILABILITY_CHANGED_TO_AVAILABLE";
           flaggedAssignment = true;
 
-          // Flag existing assignments for organizer review — NEVER silently change or delete them
+          // Flag existing assignments for organizer review without silently changing or deleting them
           for (const a of relatedAssignments) {
             tx.set("assignments", a.id, {
               ...a,

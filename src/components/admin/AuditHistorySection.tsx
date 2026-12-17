@@ -179,7 +179,7 @@ export function AuditHistorySection({
                       {h.action}
                     </td>
                     <td className="px-4 py-3">{h.performedBy}</td>
-                    <td className="px-4 py-3">{h.reason || "—"}</td>
+                    <td className="px-4 py-3">{h.reason || "-"}</td>
                   </tr>
                 ))
               )}

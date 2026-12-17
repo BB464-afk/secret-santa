@@ -96,7 +96,7 @@ export function generateCompleteDerangement(ids: readonly string[]): DrawEngineR
 /**
  * Finds a randomized valid perfect bipartite matching between `unassignedGivers`
  * and `availableRecipients` where giver !== recipient.
- * Uses randomized Kuhn's augmenting path algorithm — O(V * E), exact for any constraint graph.
+ * Uses randomized Kuhn's augmenting path algorithm: O(V * E), exact for any constraint graph.
  */
 export function findConstrainedBipartiteMatching(
   unassignedGivers: readonly string[],

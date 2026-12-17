@@ -397,7 +397,7 @@ export function EmployeeMasterSection({
                     <td className="px-3 py-2 font-mono">{r.employeeCode}</td>
                     <td className="px-3 py-2 font-medium">{r.name}</td>
                     <td className="px-3 py-2">{r.email}</td>
-                    <td className="px-3 py-2">{r.department || "—"}</td>
+                    <td className="px-3 py-2">{r.department || "-"}</td>
                     <td className="px-3 py-2">
                       {r.status === "VALID" ? (
                         <span className="rounded-full bg-[#123C2D]/10 px-2.5 py-0.5 font-semibold text-[#123C2D]">
@@ -570,7 +570,7 @@ export function EmployeeMasterSection({
                   </th>
                   <td className="px-4 py-3 text-[#10221C]/80">{emp.email}</td>
                   <td className="px-4 py-3 text-[#10221C]/75">
-                    {emp.department || "—"}
+                    {emp.department || "-"}
                   </td>
                   <td className="px-4 py-3">
                     <span
@@ -710,7 +710,7 @@ export function EmployeeMasterSection({
         title="Delete Employee Record?"
         description={
           deleteTarget
-            ? `Attempt to remove ${deleteTarget.name} (${deleteTarget.email}). Employees with existing responses or Secret Santa assignments cannot be deleted — deactivate them instead.`
+            ? `Attempt to remove ${deleteTarget.name} (${deleteTarget.email}). Employees with existing responses or Secret Santa assignments cannot be deleted; deactivate them instead.`
             : undefined
         }
         confirmLabel="Delete Employee"

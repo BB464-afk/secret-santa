@@ -195,7 +195,7 @@ export function OverviewSection({
                   <span className="text-[#A61B29]">
                     {a.status === "NEEDS_REVIEW"
                       ? "Assignment flagged because participant availability changed."
-                      : "Recipient updated preferences after message was copied/shared — resend updated wishlist!"}
+                      : "Recipient updated preferences after message was copied/shared. Resend updated wishlist!"}
                   </span>
                 </div>
                 <button

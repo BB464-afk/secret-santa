@@ -31,7 +31,7 @@ interface ResponsesSectionProps {
 }
 
 function formatShortDate(iso: string | undefined): string {
-  if (!iso) return "—";
+  if (!iso) return "-";
   try {
     return new Intl.DateTimeFormat("en-IN", {
       dateStyle: "medium",
@@ -257,7 +257,7 @@ export function ResponsesSection({
                       </span>
                     </th>
                     <td className="px-3.5 py-3 text-xs">
-                      {row.employee.department || "—"}
+                      {row.employee.department || "-"}
                     </td>
                     <td className="px-3.5 py-3">
                       <span
@@ -288,10 +288,10 @@ export function ResponsesSection({
                     <td className="max-w-[180px] truncate px-3.5 py-3 text-xs">
                       {resp?.categoryNames?.length
                         ? `${resp.categoryNames.length} selected`
-                        : "—"}
+                        : "-"}
                     </td>
                     <td className="max-w-[160px] truncate px-3.5 py-3 text-xs">
-                      {resp?.notes ? resp.notes : "—"}
+                      {resp?.notes ? resp.notes : "-"}
                     </td>
                     <td className="px-3.5 py-3 text-xs tabular-nums">
                       {resp?.wishlistLinks?.length || 0}
