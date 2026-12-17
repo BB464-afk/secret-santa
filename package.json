@@ -1,0 +1,39 @@
+{
+  "name": "hb-secret-santa-2026",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The HB Secret Santa 2026 — Hidden Brains Internal Secret Santa Web Application",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "canvas-confetti": "^1.9.4",
+    "exceljs": "^4.4.0",
+    "firebase": "^13.5.1",
+    "firebase-admin": "^14.7.0",
+    "framer-motion": "^12.38.0",
+    "lucide-react": "^1.94.0",
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.2.2",
+    "@types/canvas-confetti": "^1.9.0",
+    "@types/node": "^22.15.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "eslint": "^9.39.0",
+    "eslint-config-next": "^16.5.3",
+    "tailwindcss": "^4.2.2",
+    "typescript": "^5.9.0",
+    "vitest": "^4.1.0"
+  }
+}

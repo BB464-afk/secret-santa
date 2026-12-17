@@ -1,0 +1,99 @@
+import { cookies } from "next/headers";
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import {
+  clearSessionCookieOnResponse,
+  createAuthenticatedSession,
+  createEmailIdSession,
+  getServerSession,
+  handleApiError,
+  setSessionCookieOnResponse,
+} from "@/lib/auth-server";
+import { SESSION_COOKIE_NAME } from "@/lib/constants";
+import { getAdminAuth, isFirebaseAdminConfigured } from "@/lib/firebase-admin";
+import { checkRateLimit, getRequestIp } from "@/lib/rate-limit";
+
+const sessionBodySchema = z.union([
+  z.object({
+    email: z.string().trim().min(3, "Please enter your company email address."),
+  }),
+  z.object({
+    idToken: z.string().min(20, "Invalid authentication token."),
+  }),
+]);
+
+export async function GET() {
+  try {
+    const session = await getServerSession();
+    if (!session) {
+      return NextResponse.json({ authenticated: false, user: null });
+    }
+    return NextResponse.json({ authenticated: true, user: session });
+  } catch (err) {
+    return handleApiError(err);
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    const ip = getRequestIp(request.headers);
+    const limit = checkRateLimit(`auth:${ip}`, 30, 60_000);
+    if (!limit.allowed) {
+      return NextResponse.json(
+        {
+          error: "Too many sign-in attempts. Please wait a moment and try again.",
+          code: "RATE_LIMITED",
+        },
+        { status: 429 }
+      );
+    }
+
+    const body = await request.json().catch(() => null);
+    const parsed = sessionBodySchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        {
+          error:
+            parsed.error.issues[0]?.message ||
+            "Please provide a valid @hiddenbrains.in email address.",
+          code: "BAD_REQUEST",
+        },
+        { status: 400 }
+      );
+    }
+
+    const { sessionCookie, sessionUser } =
+      "email" in parsed.data
+        ? await createEmailIdSession(parsed.data.email)
+        : await createAuthenticatedSession(parsed.data.idToken);
+
+    const response = NextResponse.json({
+      authenticated: true,
+      user: sessionUser,
+    });
+    setSessionCookieOnResponse(response, sessionCookie);
+    return response;
+  } catch (err) {
+    return handleApiError(err);
+  }
+}
+
+export async function DELETE() {
+  try {
+    const cookieStore = await cookies();
+    const existing = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+    if (existing && !existing.startsWith("hbss1.") && isFirebaseAdminConfigured()) {
+      try {
+        const decoded = await getAdminAuth().verifySessionCookie(existing);
+        await getAdminAuth().revokeRefreshTokens(decoded.sub);
+      } catch {
+        // Ignore expired/invalid cookie during logout
+      }
+    }
+    const response = NextResponse.json({ ok: true });
+    clearSessionCookieOnResponse(response);
+    return response;
+  } catch (err) {
+    return handleApiError(err);
+  }
+}

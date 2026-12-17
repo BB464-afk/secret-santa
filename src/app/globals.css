@@ -1,0 +1,99 @@
+@import "tailwindcss";
+
+@theme {
+  --color-forest: #123C2D;
+  --color-midnight: #10221C;
+  --color-christmas-red: #A61B29;
+  --color-gold: #D4AF37;
+  --color-snow-ivory: #FFF8ED;
+  --color-sage: #A8BDAE;
+  --font-display: var(--font-playfair), Georgia, serif;
+  --font-sans: var(--font-jakarta), system-ui, -apple-system, sans-serif;
+}
+
+:root {
+  color-scheme: light;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: #FFF8ED;
+  color: #10221C;
+  overflow-x: hidden;
+}
+
+/* High-contrast accessible focus ring */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 3px solid #D4AF37;
+  outline-offset: 2px;
+}
+
+/* Native <dialog> modal scroll containment (Modern Web Guidance) */
+dialog:modal {
+  overscroll-behavior: contain;
+  margin: auto;
+}
+
+dialog::backdrop {
+  background: rgba(16, 34, 28, 0.72);
+  backdrop-filter: blur(4px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+/* Visually hidden utility (accessible to screen readers, revealed on focus for skip links) */
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+/* Gentle twinkling fairy lights opted in only when motion is allowed */
+@keyframes fairy-twinkle {
+  0%, 100% {
+    opacity: 0.95;
+    filter: drop-shadow(0 0 6px rgba(212, 175, 55, 0.85));
+  }
+  50% {
+    opacity: 0.55;
+    filter: drop-shadow(0 0 2px rgba(212, 175, 55, 0.35));
+  }
+}
+
+.fairy-bulb {
+  opacity: 0.9;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .fairy-bulb-animate {
+    animation: fairy-twinkle 3.2s ease-in-out infinite;
+  }
+}
+
+/* Subtle gold shimmer border */
+.gold-hairline {
+  border-color: rgba(212, 175, 55, 0.38);
+}
+
+/* Responsive table wrapper (Modern Web Guidance) */
+.table-wrapper {
+  overflow-x: auto;
+  max-inline-size: 100%;
+  container-type: inline-size;
+}

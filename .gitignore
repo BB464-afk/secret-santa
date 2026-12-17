@@ -1,0 +1,29 @@
+# dependencies
+/node_modules
+/.pnp
+.pnp.*
+
+# next.js
+/.next/
+/out/
+/build
+
+# env
+.env
+.env*.local
+!.env.example
+
+# local runtime data
+/.data/
+
+# firebase
+.firebase/
+firebase-debug.log*
+firestore-debug.log*
+
+# misc
+.DS_Store
+*.pem
+npm-debug.log*
+tsconfig.tsbuildinfo
+next-env.d.ts
