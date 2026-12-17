@@ -1,4 +1,5 @@
 import fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import type { Firestore } from "firebase-admin/firestore";
 import type {
@@ -194,7 +195,7 @@ type SerializedStore = Record<CollectionName, Array<[string, unknown]>>;
  * without requiring external Firebase credentials. Writes atomically to disk.
  */
 export class FilePersistenceAdapter implements PersistenceAdapter {
-  private readonly filePath: string;
+  private filePath: string;
   private loaded = false;
   private lockChain: Promise<unknown> = Promise.resolve();
   private readonly store: Record<CollectionName, Map<string, unknown>> = {
@@ -212,7 +213,9 @@ export class FilePersistenceAdapter implements PersistenceAdapter {
   };
 
   constructor(
-    filePath = path.join(process.cwd(), ".data", "secret-santa-store.json")
+    filePath = process.env.VERCEL
+      ? path.join(os.tmpdir(), "hb-secret-santa-2026", "secret-santa-store.json")
+      : path.join(process.cwd(), ".data", "secret-santa-store.json")
   ) {
     this.filePath = filePath;
   }
@@ -235,15 +238,43 @@ export class FilePersistenceAdapter implements PersistenceAdapter {
   }
 
   private async persistToDisk(): Promise<void> {
-    const dir = path.dirname(this.filePath);
-    await fs.mkdir(dir, { recursive: true });
     const serialized: Partial<SerializedStore> = {};
     for (const col of Object.keys(this.store) as CollectionName[]) {
       serialized[col] = Array.from(this.store[col].entries());
     }
-    const tmpPath = `${this.filePath}.tmp-${process.pid}-${Date.now()}`;
-    await fs.writeFile(tmpPath, JSON.stringify(serialized, null, 2), "utf8");
-    await fs.rename(tmpPath, this.filePath);
+    const json = JSON.stringify(serialized, null, 2);
+
+    const writeAtomically = async (targetPath: string) => {
+      const dir = path.dirname(targetPath);
+      await fs.mkdir(dir, { recursive: true });
+      const tmpPath = `${targetPath}.tmp-${process.pid}-${Date.now()}`;
+      await fs.writeFile(tmpPath, json, "utf8");
+      await fs.rename(tmpPath, targetPath);
+    };
+
+    try {
+      await writeAtomically(this.filePath);
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException)?.code;
+      if (code === "EROFS" || code === "EACCES" || code === "EPERM") {
+        const fallbackPath = path.join(
+          os.tmpdir(),
+          "hb-secret-santa-2026",
+          "secret-santa-store.json"
+        );
+        if (this.filePath !== fallbackPath) {
+          this.filePath = fallbackPath;
+          try {
+            await writeAtomically(fallbackPath);
+            return;
+          } catch {
+            // Fall through to in-memory only if tmp is also restricted
+          }
+        }
+        return;
+      }
+      throw err;
+    }
   }
 
   async get<K extends CollectionName>(

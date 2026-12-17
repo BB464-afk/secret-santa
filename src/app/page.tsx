@@ -1,5 +1,11 @@
 import { redirect } from "next/navigation";
 import { getServerSession } from "@/lib/auth-server";
+import {
+  APP_NAME,
+  APP_TAGLINE,
+  DEFAULT_EVENT_DATE,
+  DEFAULT_EVENT_TIMEZONE,
+} from "@/lib/constants";
 import { getRepository } from "@/lib/db";
 import { isFirebaseAdminConfigured } from "@/lib/firebase-admin";
 import { isFirebaseClientConfigured } from "@/lib/firebase-client";
@@ -16,22 +22,39 @@ export default async function HomePage() {
     redirect("/wishlist");
   }
 
-  const repo = getRepository();
-  const cfg = await repo.getEventConfig();
+  let event = {
+    name: APP_NAME,
+    tagline: APP_TAGLINE,
+    eventDate: DEFAULT_EVENT_DATE,
+    timezone: DEFAULT_EVENT_TIMEZONE,
+    registrationOpen: true,
+    giftBudgetInr: null as number | null,
+    instructions:
+      "Sign in with your official @hiddenbrains.in company email to confirm your availability and share your Christmas wishlist.",
+  };
+
+  try {
+    const repo = getRepository();
+    const cfg = await repo.getEventConfig();
+    event = {
+      name: cfg.name,
+      tagline: cfg.tagline,
+      eventDate: cfg.eventDate,
+      timezone: cfg.timezone,
+      registrationOpen: cfg.registrationOpen,
+      giftBudgetInr: cfg.giftBudgetInr,
+      instructions: cfg.instructions,
+    };
+  } catch (err) {
+    console.error("[HomePage] Falling back to default event config:", err);
+  }
+
   const googleSignInEnabled =
     isFirebaseAdminConfigured() && isFirebaseClientConfigured();
 
   return (
     <LoginExperience
-      event={{
-        name: cfg.name,
-        tagline: cfg.tagline,
-        eventDate: cfg.eventDate,
-        timezone: cfg.timezone,
-        registrationOpen: cfg.registrationOpen,
-        giftBudgetInr: cfg.giftBudgetInr,
-        instructions: cfg.instructions,
-      }}
+      event={event}
       googleSignInEnabled={googleSignInEnabled}
     />
   );

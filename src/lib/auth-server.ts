@@ -1,5 +1,6 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
@@ -34,7 +35,9 @@ function getSessionSigningSecret(): string {
   if (globalForSecret.__hbSessionSecret) {
     return globalForSecret.__hbSessionSecret;
   }
-  const secretPath = path.join(process.cwd(), ".data", ".session-secret");
+  const secretPath = process.env.VERCEL
+    ? path.join(os.tmpdir(), "hb-secret-santa-2026", ".session-secret")
+    : path.join(process.cwd(), ".data", ".session-secret");
   try {
     const existing = fs.readFileSync(secretPath, "utf8").trim();
     if (existing.length >= 32) {
