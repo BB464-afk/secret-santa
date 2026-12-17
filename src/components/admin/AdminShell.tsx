@@ -15,7 +15,6 @@ import {
   MessageSquareHeart,
   Settings,
   Shuffle,
-  Sparkles,
   Users,
   X,
 } from "lucide-react";
@@ -134,17 +133,6 @@ export function AdminShell({
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-72 flex-col border-r border-[#D4AF37]/30 bg-[#10221C] text-[#FFF8ED] lg:flex">
         <div className="border-b border-[#D4AF37]/20 px-5 py-5">
           <HiddenBrainsMark variant="light" />
-          <div className="mt-4 flex items-center gap-2 rounded-xl border border-[#D4AF37]/30 bg-[#123C2D]/70 px-3 py-2">
-            <Sparkles className="h-4 w-4 shrink-0 text-[#D4AF37]" aria-hidden="true" />
-            <div className="min-w-0">
-              <p className="text-xs font-bold text-[#FFF8ED]">
-                Santa&apos;s Control Room
-              </p>
-              <p className="truncate text-[11px] text-[#A8BDAE]">
-                Super Admin Console
-              </p>
-            </div>
-          </div>
         </div>
 
         <div className="flex-1 overflow-y-auto px-3 py-4">{renderNavItems()}</div>
