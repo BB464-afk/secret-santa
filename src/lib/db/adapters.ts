@@ -2,7 +2,9 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import type { Firestore } from "firebase-admin/firestore";
+import type { Pool as MySqlPool, RowDataPacket } from "mysql2/promise";
 import type { Pool } from "pg";
+import type { MySqlConfig } from "@/lib/firebase-env";
 import type {
   CollectionMap,
   CollectionName,
@@ -537,6 +539,189 @@ export class PostgresPersistenceAdapter implements PersistenceAdapter {
       throw err;
     } finally {
       client.release();
+    }
+  }
+}
+
+interface MySqlDocRow extends RowDataPacket {
+  data: string;
+}
+
+/**
+ * MySQL-backed transactional persistence adapter (supports local MySQL 5.7+/8.0,
+ * MariaDB, and cloud MySQL providers via MYSQL_URL or MYSQL_HOST/USER/PASSWORD/DATABASE).
+ */
+export class MySqlPersistenceAdapter implements PersistenceAdapter {
+  private pool: MySqlPool | null = null;
+  private schemaReady: Promise<void> | null = null;
+
+  constructor(private readonly config: MySqlConfig) {}
+
+  private async getPool(): Promise<MySqlPool> {
+    if (!this.pool) {
+      const mysql = await import("mysql2/promise");
+      if (this.config.uri) {
+        this.pool = mysql.createPool({
+          uri: this.config.uri,
+          connectionLimit: 5,
+        });
+      } else {
+        this.pool = mysql.createPool({
+          host: this.config.host,
+          port: this.config.port || 3306,
+          user: this.config.user,
+          password: this.config.password,
+          database: this.config.database,
+          connectionLimit: 5,
+        });
+      }
+    }
+    if (!this.schemaReady) {
+      this.schemaReady = (async () => {
+        await this.pool!.query(
+          `CREATE TABLE IF NOT EXISTS hb_secret_santa_docs (
+            col VARCHAR(64) NOT NULL,
+            id VARCHAR(191) NOT NULL,
+            event_id VARCHAR(128) NULL,
+            data LONGTEXT NOT NULL,
+            updated_at TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+            PRIMARY KEY (col, id),
+            INDEX idx_hb_ss_col_event (col, event_id)
+          ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`
+        );
+      })();
+    }
+    await this.schemaReady;
+    return this.pool;
+  }
+
+  async get<K extends CollectionName>(
+    col: K,
+    id: string
+  ): Promise<CollectionMap[K] | null> {
+    const pool = await this.getPool();
+    const [rows] = await pool.query<MySqlDocRow[]>(
+      "SELECT data FROM hb_secret_santa_docs WHERE col = ? AND id = ?",
+      [col, id]
+    );
+    return rows[0] ? (JSON.parse(rows[0].data) as CollectionMap[K]) : null;
+  }
+
+  async listAll<K extends CollectionName>(
+    col: K
+  ): Promise<CollectionMap[K][]> {
+    const pool = await this.getPool();
+    const [rows] = await pool.query<MySqlDocRow[]>(
+      "SELECT data FROM hb_secret_santa_docs WHERE col = ?",
+      [col]
+    );
+    return rows.map((r) => JSON.parse(r.data) as CollectionMap[K]);
+  }
+
+  async listByEvent<K extends CollectionName>(
+    col: K,
+    eventId: string
+  ): Promise<CollectionMap[K][]> {
+    const pool = await this.getPool();
+    const [rows] = await pool.query<MySqlDocRow[]>(
+      "SELECT data FROM hb_secret_santa_docs WHERE col = ? AND event_id = ?",
+      [col, eventId]
+    );
+    return rows.map((r) => JSON.parse(r.data) as CollectionMap[K]);
+  }
+
+  async set<K extends CollectionName>(
+    col: K,
+    id: string,
+    data: CollectionMap[K]
+  ): Promise<void> {
+    const pool = await this.getPool();
+    const eventId = (data as { eventId?: string }).eventId ?? null;
+    await pool.query(
+      `INSERT INTO hb_secret_santa_docs (col, id, event_id, data)
+       VALUES (?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE event_id = VALUES(event_id), data = VALUES(data)`,
+      [col, id, eventId, JSON.stringify(data)]
+    );
+  }
+
+  async runTransaction<T>(fn: (tx: TxContext) => Promise<T>): Promise<T> {
+    const pool = await this.getPool();
+    const conn = await pool.getConnection();
+    let lockAcquired = false;
+    try {
+      await conn.query("SELECT GET_LOCK('hb_secret_santa_tx', 10)");
+      lockAcquired = true;
+      await conn.beginTransaction();
+
+      const stagedOps: Array<
+        | { type: "set"; col: CollectionName; id: string; data: unknown }
+        | { type: "delete"; col: CollectionName; id: string }
+      > = [];
+
+      const ctx: TxContext = {
+        get: async (col, id) => {
+          const [rows] = await conn.query<MySqlDocRow[]>(
+            "SELECT data FROM hb_secret_santa_docs WHERE col = ? AND id = ?",
+            [col, id]
+          );
+          return rows[0]
+            ? (JSON.parse(rows[0].data) as CollectionMap[typeof col])
+            : null;
+        },
+        listByEvent: async (col, eventId) => {
+          const [rows] = await conn.query<MySqlDocRow[]>(
+            "SELECT data FROM hb_secret_santa_docs WHERE col = ? AND event_id = ?",
+            [col, eventId]
+          );
+          return rows.map((r) => JSON.parse(r.data) as CollectionMap[typeof col]);
+        },
+        listAll: async (col) => {
+          const [rows] = await conn.query<MySqlDocRow[]>(
+            "SELECT data FROM hb_secret_santa_docs WHERE col = ?",
+            [col]
+          );
+          return rows.map((r) => JSON.parse(r.data) as CollectionMap[typeof col]);
+        },
+        set: (col, id, data) => {
+          stagedOps.push({ type: "set", col, id, data });
+        },
+        delete: (col, id) => {
+          stagedOps.push({ type: "delete", col, id });
+        },
+      };
+
+      const result = await fn(ctx);
+
+      for (const op of stagedOps) {
+        if (op.type === "set") {
+          const eventId = (op.data as { eventId?: string }).eventId ?? null;
+          await conn.query(
+            `INSERT INTO hb_secret_santa_docs (col, id, event_id, data)
+             VALUES (?, ?, ?, ?)
+             ON DUPLICATE KEY UPDATE event_id = VALUES(event_id), data = VALUES(data)`,
+            [op.col, op.id, eventId, JSON.stringify(op.data)]
+          );
+        } else {
+          await conn.query(
+            "DELETE FROM hb_secret_santa_docs WHERE col = ? AND id = ?",
+            [op.col, op.id]
+          );
+        }
+      }
+
+      await conn.commit();
+      return result;
+    } catch (err) {
+      await conn.rollback().catch(() => undefined);
+      throw err;
+    } finally {
+      if (lockAcquired) {
+        await conn
+          .query("SELECT RELEASE_LOCK('hb_secret_santa_tx')")
+          .catch(() => undefined);
+      }
+      conn.release();
     }
   }
 }

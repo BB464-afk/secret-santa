@@ -255,10 +255,10 @@ export function LoginExperience({
                         Postgres</strong> → Connect to Project, then Redeploy.
                       </li>
                       <li>
-                        <strong>Or Firebase Firestore:</strong> Add{" "}
-                        <code>FIREBASE_PROJECT_ID</code>,{" "}
-                        <code>FIREBASE_CLIENT_EMAIL</code>, and{" "}
-                        <code>FIREBASE_PRIVATE_KEY</code> in Vercel Environment
+                        <strong>Or Cloud MySQL / Firebase:</strong> Add{" "}
+                        <code>MYSQL_URL</code> (or <code>FIREBASE_PROJECT_ID</code>,{" "}
+                        <code>FIREBASE_CLIENT_EMAIL</code>,{" "}
+                        <code>FIREBASE_PRIVATE_KEY</code>) in Vercel Environment
                         Variables, then Redeploy.
                       </li>
                     </ul>

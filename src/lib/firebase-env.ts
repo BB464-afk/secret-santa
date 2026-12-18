@@ -99,6 +99,45 @@ export function isPostgresConfigured(): boolean {
   return Boolean(getPostgresConnectionString());
 }
 
+export interface MySqlConfig {
+  uri?: string;
+  host?: string;
+  port?: number;
+  user?: string;
+  password?: string;
+  database?: string;
+}
+
+export function getMySqlConfig(): MySqlConfig | undefined {
+  const uri =
+    process.env.MYSQL_URL?.trim() ||
+    process.env.MYSQL_PUBLIC_URL?.trim() ||
+    undefined;
+  if (uri) return { uri };
+
+  const host = process.env.MYSQL_HOST?.trim();
+  const user = process.env.MYSQL_USER?.trim();
+  const database = process.env.MYSQL_DATABASE?.trim();
+  if (host && user && database) {
+    return {
+      host,
+      port: process.env.MYSQL_PORT ? Number(process.env.MYSQL_PORT) : 3306,
+      user,
+      password: process.env.MYSQL_PASSWORD || "",
+      database,
+    };
+  }
+  return undefined;
+}
+
+export function isMySqlConfigured(): boolean {
+  return Boolean(getMySqlConfig());
+}
+
 export function isPersistentDatabaseConfigured(): boolean {
-  return isFirebaseAdminConfigured() || isPostgresConfigured();
+  return (
+    isFirebaseAdminConfigured() ||
+    isPostgresConfigured() ||
+    isMySqlConfigured()
+  );
 }

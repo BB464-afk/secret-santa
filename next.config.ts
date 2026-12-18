@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  serverExternalPackages: ["firebase-admin", "exceljs", "pg"],
+  serverExternalPackages: ["firebase-admin", "exceljs", "pg", "mysql2"],
   images: {
     remotePatterns: [
       {
