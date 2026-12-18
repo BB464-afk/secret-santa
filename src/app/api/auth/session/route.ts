@@ -12,10 +12,12 @@ import {
 import { SESSION_COOKIE_NAME } from "@/lib/constants";
 import { getAdminAuth, isFirebaseAdminConfigured } from "@/lib/firebase-admin";
 import { checkRateLimit, getRequestIp } from "@/lib/rate-limit";
+import { isSuperAdminEmail } from "@/lib/validation";
 
 const sessionBodySchema = z.union([
   z.object({
     email: z.string().trim().min(3, "Please enter your company email address."),
+    password: z.string().optional(),
   }),
   z.object({
     idToken: z.string().min(20, "Invalid authentication token."),
@@ -62,9 +64,23 @@ export async function POST(request: Request) {
       );
     }
 
+    if ("email" in parsed.data && isSuperAdminEmail(parsed.data.email)) {
+      const adminLimit = checkRateLimit(`admin-auth:${ip}`, 10, 5 * 60_000);
+      if (!adminLimit.allowed) {
+        return NextResponse.json(
+          {
+            error:
+              "Too many admin sign-in attempts. Please wait a few minutes before trying again.",
+            code: "RATE_LIMITED",
+          },
+          { status: 429 }
+        );
+      }
+    }
+
     const { sessionCookie, sessionUser } =
       "email" in parsed.data
-        ? await createEmailIdSession(parsed.data.email)
+        ? await createEmailIdSession(parsed.data.email, parsed.data.password)
         : await createAuthenticatedSession(parsed.data.idToken);
 
     const isHttps =

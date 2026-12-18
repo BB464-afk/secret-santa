@@ -1,4 +1,5 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { verifySuperAdminPassword } from "@/lib/admin-auth";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -137,7 +138,12 @@ function formatNameFromCompanyEmail(email: string): string {
     .join(" ");
 }
 
-export async function createEmailIdSession(rawEmail: string): Promise<{
+export { verifySuperAdminPassword };
+
+export async function createEmailIdSession(
+  rawEmail: string,
+  adminPassword?: string
+): Promise<{
   sessionCookie: string;
   sessionUser: SessionUser;
 }> {
@@ -150,7 +156,25 @@ export async function createEmailIdSession(rawEmail: string): Promise<{
     );
   }
 
-  const role = isSuperAdminEmail(normalizedEmail) ? "SUPER_ADMIN" : "EMPLOYEE";
+  const isAdmin = isSuperAdminEmail(normalizedEmail);
+  if (isAdmin) {
+    if (!adminPassword || !adminPassword.trim()) {
+      throw new DomainError(
+        "Admin password is required to access Santa's Control Room.",
+        401,
+        "ADMIN_PASSWORD_REQUIRED"
+      );
+    }
+    if (!verifySuperAdminPassword(adminPassword)) {
+      throw new DomainError(
+        "Incorrect admin password. Please try again.",
+        401,
+        "INVALID_ADMIN_PASSWORD"
+      );
+    }
+  }
+
+  const role = isAdmin ? "SUPER_ADMIN" : "EMPLOYEE";
   const uid = `email:${normalizedEmail}`;
   const derivedName = formatNameFromCompanyEmail(normalizedEmail);
 

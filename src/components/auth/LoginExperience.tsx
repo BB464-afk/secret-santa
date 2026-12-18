@@ -7,11 +7,15 @@ import {
   AlertCircle,
   ArrowRight,
   Calendar,
+  Eye,
+  EyeOff,
+  KeyRound,
   Lock,
   Mail,
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
+import { SUPER_ADMIN_EMAIL } from "@/lib/constants";
 import {
   createCompanyGoogleProvider,
   getFirebaseClientAuth,
@@ -48,11 +52,19 @@ export function LoginExperience({
   const shouldReduceMotion = useReducedMotion();
   const emailInputId = useId();
   const emailErrorId = useId();
+  const passwordInputId = useId();
 
   const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [requirePasswordPrompt, setRequirePasswordPrompt] = useState(false);
   const [touched, setTouched] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const isSuperAdminAttempt =
+    requirePasswordPrompt ||
+    email.trim().toLowerCase() === SUPER_ADMIN_EMAIL;
 
   const formattedDate = formatEventDateDisplay(event.eventDate, event.timezone);
 
@@ -80,16 +92,27 @@ export function LoginExperience({
       return;
     }
 
+    if (isSuperAdminAttempt && !password) {
+      setError("Please enter the organizer admin password to continue.");
+      return;
+    }
+
     setLoading(true);
     try {
       const res = await fetch("/api/auth/session", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email.trim().toLowerCase() }),
+        body: JSON.stringify({
+          email: email.trim().toLowerCase(),
+          ...(isSuperAdminAttempt ? { password } : {}),
+        }),
       });
 
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
+        if (data.code === "ADMIN_PASSWORD_REQUIRED") {
+          setRequirePasswordPrompt(true);
+        }
         setError(
           data.error ||
             "Access denied. Please use an authorized @hiddenbrains.in email ID."
@@ -295,6 +318,7 @@ export function LoginExperience({
                         value={email}
                         onChange={(e) => {
                           setEmail(e.target.value);
+                          setRequirePasswordPrompt(false);
                           if (error) setError(null);
                         }}
                         onBlur={() => setTouched(true)}
@@ -311,6 +335,53 @@ export function LoginExperience({
                       />
                     </div>
                   </div>
+
+                  {isSuperAdminAttempt && (
+                    <div>
+                      <label
+                        htmlFor={passwordInputId}
+                        className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-[#123C2D]"
+                      >
+                        Organizer Admin Password
+                      </label>
+                      <div className="relative">
+                        <KeyRound
+                          className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#A61B29]"
+                          aria-hidden="true"
+                        />
+                        <input
+                          id={passwordInputId}
+                          name="password"
+                          type={showPassword ? "text" : "password"}
+                          required
+                          autoComplete="current-password"
+                          enterKeyHint="go"
+                          value={password}
+                          onChange={(e) => {
+                            setPassword(e.target.value);
+                            if (error) setError(null);
+                          }}
+                          placeholder="Enter admin password"
+                          className="min-h-[48px] w-full rounded-2xl border border-[#123C2D]/25 bg-white pl-10 pr-12 text-base text-[#10221C] placeholder:text-[#10221C]/40 focus:border-[#D4AF37]"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword((prev) => !prev)}
+                          aria-pressed={showPassword}
+                          aria-label={
+                            showPassword ? "Hide password" : "Show password"
+                          }
+                          className="absolute right-2 top-1/2 inline-flex min-h-[36px] min-w-[36px] -translate-y-1/2 items-center justify-center rounded-xl text-[#123C2D]/70 hover:bg-[#123C2D]/10 hover:text-[#123C2D]"
+                        >
+                          {showPassword ? (
+                            <EyeOff className="h-4 w-4" aria-hidden="true" />
+                          ) : (
+                            <Eye className="h-4 w-4" aria-hidden="true" />
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  )}
 
                   {(inlineEmailError || error) && (
                     <div

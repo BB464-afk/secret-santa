@@ -13,6 +13,7 @@ import {
   validateWishlistUrl,
 } from "@/lib/validation";
 import { normalizePrivateKey } from "@/lib/firebase-env";
+import { verifySuperAdminPassword } from "@/lib/admin-auth";
 
 describe("Company email domain & Super Admin validation", () => {
   it("accepts verified @hiddenbrains.in emails case-insensitively", () => {
@@ -124,5 +125,12 @@ describe("FilePersistenceAdapter durability", () => {
     expect(normalizePrivateKey(raw)).toBe(
       "-----BEGIN PRIVATE KEY-----\nABC\n-----END PRIVATE KEY-----\n"
     );
+  });
+
+  it("verifies the Super Admin organizer password strictly with scrypt", () => {
+    expect(verifySuperAdminPassword("Firstsnow1234@#")).toBe(true);
+    expect(verifySuperAdminPassword("firstsnow1234@#")).toBe(false);
+    expect(verifySuperAdminPassword("Firstsnow1234")).toBe(false);
+    expect(verifySuperAdminPassword("")).toBe(false);
   });
 });
