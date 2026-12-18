@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
-import { isFirebaseAdminConfigured } from "@/lib/firebase-admin";
-import { isFirebaseClientConfigured } from "@/lib/firebase-client";
+import {
+  isFirebaseAdminConfigured,
+  isFirebaseClientConfigured,
+} from "@/lib/firebase-env";
 
 export async function GET() {
   const firebaseAdminConfigured = isFirebaseAdminConfigured();

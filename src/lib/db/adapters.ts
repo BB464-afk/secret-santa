@@ -10,13 +10,14 @@ import type {
 } from "./types-internal";
 
 export class FirestorePersistenceAdapter implements PersistenceAdapter {
-  constructor(private readonly db: Firestore) {}
+  constructor(private readonly getDb: () => Promise<Firestore>) {}
 
   async get<K extends CollectionName>(
     col: K,
     id: string
   ): Promise<CollectionMap[K] | null> {
-    const snap = await this.db.collection(col).doc(id).get();
+    const db = await this.getDb();
+    const snap = await db.collection(col).doc(id).get();
     if (!snap.exists) return null;
     return snap.data() as CollectionMap[K];
   }
@@ -24,7 +25,8 @@ export class FirestorePersistenceAdapter implements PersistenceAdapter {
   async listAll<K extends CollectionName>(
     col: K
   ): Promise<CollectionMap[K][]> {
-    const snap = await this.db.collection(col).get();
+    const db = await this.getDb();
+    const snap = await db.collection(col).get();
     return snap.docs.map((d) => d.data() as CollectionMap[K]);
   }
 
@@ -32,7 +34,8 @@ export class FirestorePersistenceAdapter implements PersistenceAdapter {
     col: K,
     eventId: string
   ): Promise<CollectionMap[K][]> {
-    const snap = await this.db
+    const db = await this.getDb();
+    const snap = await db
       .collection(col)
       .where("eventId", "==", eventId)
       .get();
@@ -44,11 +47,13 @@ export class FirestorePersistenceAdapter implements PersistenceAdapter {
     id: string,
     data: CollectionMap[K]
   ): Promise<void> {
-    await this.db.collection(col).doc(id).set(data);
+    const db = await this.getDb();
+    await db.collection(col).doc(id).set(data);
   }
 
   async runTransaction<T>(fn: (tx: TxContext) => Promise<T>): Promise<T> {
-    return this.db.runTransaction(async (fsTx) => {
+    const db = await this.getDb();
+    return db.runTransaction(async (fsTx) => {
       const stagedOps: Array<
         | { type: "set"; col: CollectionName; id: string; data: unknown }
         | { type: "delete"; col: CollectionName; id: string }
@@ -56,19 +61,19 @@ export class FirestorePersistenceAdapter implements PersistenceAdapter {
 
       const ctx: TxContext = {
         get: async (col, id) => {
-          const ref = this.db.collection(col).doc(id);
+          const ref = db.collection(col).doc(id);
           const snap = await fsTx.get(ref);
           return snap.exists ? (snap.data() as CollectionMap[typeof col]) : null;
         },
         listByEvent: async (col, eventId) => {
-          const query = this.db
+          const query = db
             .collection(col)
             .where("eventId", "==", eventId);
           const snap = await fsTx.get(query);
           return snap.docs.map((d) => d.data() as CollectionMap[typeof col]);
         },
         listAll: async (col) => {
-          const snap = await fsTx.get(this.db.collection(col));
+          const snap = await fsTx.get(db.collection(col));
           return snap.docs.map((d) => d.data() as CollectionMap[typeof col]);
         },
         set: (col, id, data) => {
@@ -83,7 +88,7 @@ export class FirestorePersistenceAdapter implements PersistenceAdapter {
 
       // Firestore requires all reads before writes; executing staged writes after fn() guarantees this!
       for (const op of stagedOps) {
-        const ref = this.db.collection(op.col).doc(op.id);
+        const ref = db.collection(op.col).doc(op.id);
         if (op.type === "set") {
           fsTx.set(ref, op.data as FirebaseFirestore.DocumentData);
         } else {

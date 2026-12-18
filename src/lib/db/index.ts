@@ -12,7 +12,7 @@ const globalForRepo = globalThis as unknown as {
 export function getRepository(): SecretSantaRepository {
   if (!globalForRepo.__hbRepo) {
     const adapter = isFirebaseAdminConfigured()
-      ? new FirestorePersistenceAdapter(getAdminDb())
+      ? new FirestorePersistenceAdapter(() => getAdminDb())
       : new FilePersistenceAdapter();
     globalForRepo.__hbRepo = new SecretSantaRepository(adapter);
   }

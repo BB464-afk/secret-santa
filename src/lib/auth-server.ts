@@ -177,7 +177,7 @@ export async function createAuthenticatedSession(idToken: string): Promise<{
     );
   }
 
-  const adminAuth = getAdminAuth();
+  const adminAuth = await getAdminAuth();
   const decoded = await adminAuth.verifyIdToken(idToken, true);
 
   if (!decoded.email || !decoded.email_verified) {
@@ -246,7 +246,8 @@ export async function getServerSession(): Promise<SessionUser | null> {
   } else {
     if (!isFirebaseAdminConfigured()) return null;
     try {
-      const decoded = await getAdminAuth().verifySessionCookie(rawCookie, true);
+      const adminAuth = await getAdminAuth();
+      const decoded = await adminAuth.verifySessionCookie(rawCookie, true);
       if (!decoded.email || !decoded.email_verified) return null;
       uid = decoded.uid;
       normalizedEmail = normalizeEmail(decoded.email);

@@ -1,22 +1,16 @@
-import { cert, getApps, initializeApp, type App } from "firebase-admin/app";
-import { getAuth, type Auth } from "firebase-admin/auth";
-import { getFirestore, type Firestore } from "firebase-admin/firestore";
+import type { App } from "firebase-admin/app";
+import type { Auth } from "firebase-admin/auth";
+import type { Firestore } from "firebase-admin/firestore";
+import { isFirebaseAdminConfigured } from "./firebase-env";
 
-export function isFirebaseAdminConfigured(): boolean {
-  if (process.env.FIRESTORE_EMULATOR_HOST && process.env.FIREBASE_PROJECT_ID) {
-    return true;
-  }
-  return Boolean(
-    process.env.FIREBASE_PROJECT_ID &&
-      process.env.FIREBASE_CLIENT_EMAIL &&
-      process.env.FIREBASE_PRIVATE_KEY
-  );
-}
+export { isFirebaseAdminConfigured };
 
 let cachedAdminApp: App | null = null;
 
-export function getFirebaseAdminApp(): App {
+export async function getFirebaseAdminApp(): Promise<App> {
   if (cachedAdminApp) return cachedAdminApp;
+
+  const { cert, getApps, initializeApp } = await import("firebase-admin/app");
 
   if (getApps().length > 0) {
     cachedAdminApp = getApps()[0];
@@ -56,10 +50,18 @@ export function getFirebaseAdminApp(): App {
   return cachedAdminApp;
 }
 
-export function getAdminAuth(): Auth {
-  return getAuth(getFirebaseAdminApp());
+export async function getAdminAuth(): Promise<Auth> {
+  const [{ getAuth }, app] = await Promise.all([
+    import("firebase-admin/auth"),
+    getFirebaseAdminApp(),
+  ]);
+  return getAuth(app);
 }
 
-export function getAdminDb(): Firestore {
-  return getFirestore(getFirebaseAdminApp());
+export async function getAdminDb(): Promise<Firestore> {
+  const [{ getFirestore }, app] = await Promise.all([
+    import("firebase-admin/firestore"),
+    getFirebaseAdminApp(),
+  ]);
+  return getFirestore(app);
 }

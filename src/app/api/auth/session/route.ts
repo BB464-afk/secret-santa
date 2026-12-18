@@ -84,8 +84,9 @@ export async function DELETE() {
     const existing = cookieStore.get(SESSION_COOKIE_NAME)?.value;
     if (existing && !existing.startsWith("hbss1.") && isFirebaseAdminConfigured()) {
       try {
-        const decoded = await getAdminAuth().verifySessionCookie(existing);
-        await getAdminAuth().revokeRefreshTokens(decoded.sub);
+        const adminAuth = await getAdminAuth();
+        const decoded = await adminAuth.verifySessionCookie(existing);
+        await adminAuth.revokeRefreshTokens(decoded.sub);
       } catch {
         // Ignore expired/invalid cookie during logout
       }

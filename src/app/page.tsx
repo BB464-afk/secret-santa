@@ -7,8 +7,10 @@ import {
   DEFAULT_EVENT_TIMEZONE,
 } from "@/lib/constants";
 import { getRepository } from "@/lib/db";
-import { isFirebaseAdminConfigured } from "@/lib/firebase-admin";
-import { isFirebaseClientConfigured } from "@/lib/firebase-client";
+import {
+  isFirebaseAdminConfigured,
+  isFirebaseClientConfigured,
+} from "@/lib/firebase-env";
 import { LoginExperience } from "@/components/auth/LoginExperience";
 
 export const dynamic = "force-dynamic";
