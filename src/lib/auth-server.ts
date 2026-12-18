@@ -327,21 +327,25 @@ export async function requireSuperAdmin(): Promise<SessionUser> {
 
 export function setSessionCookieOnResponse(
   res: NextResponse,
-  sessionCookie: string
+  sessionCookie: string,
+  isSecure = Boolean(process.env.VERCEL)
 ): void {
   res.cookies.set(SESSION_COOKIE_NAME, sessionCookie, {
     httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
+    secure: isSecure,
     sameSite: "lax",
     path: "/",
     maxAge: SESSION_DURATION_MS / 1000,
   });
 }
 
-export function clearSessionCookieOnResponse(res: NextResponse): void {
+export function clearSessionCookieOnResponse(
+  res: NextResponse,
+  isSecure = Boolean(process.env.VERCEL)
+): void {
   res.cookies.set(SESSION_COOKIE_NAME, "", {
     httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
+    secure: isSecure,
     sameSite: "lax",
     path: "/",
     maxAge: 0,

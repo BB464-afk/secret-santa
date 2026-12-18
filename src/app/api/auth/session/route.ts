@@ -67,18 +67,23 @@ export async function POST(request: Request) {
         ? await createEmailIdSession(parsed.data.email)
         : await createAuthenticatedSession(parsed.data.idToken);
 
+    const isHttps =
+      request.headers.get("x-forwarded-proto") === "https" ||
+      request.url.startsWith("https://") ||
+      Boolean(process.env.VERCEL);
+
     const response = NextResponse.json({
       authenticated: true,
       user: sessionUser,
     });
-    setSessionCookieOnResponse(response, sessionCookie);
+    setSessionCookieOnResponse(response, sessionCookie, isHttps);
     return response;
   } catch (err) {
     return handleApiError(err);
   }
 }
 
-export async function DELETE() {
+export async function DELETE(request: Request) {
   try {
     const cookieStore = await cookies();
     const existing = cookieStore.get(SESSION_COOKIE_NAME)?.value;
@@ -91,8 +96,12 @@ export async function DELETE() {
         // Ignore expired/invalid cookie during logout
       }
     }
+    const isHttps =
+      request.headers.get("x-forwarded-proto") === "https" ||
+      request.url.startsWith("https://") ||
+      Boolean(process.env.VERCEL);
     const response = NextResponse.json({ ok: true });
-    clearSessionCookieOnResponse(response);
+    clearSessionCookieOnResponse(response, isHttps);
     return response;
   } catch (err) {
     return handleApiError(err);

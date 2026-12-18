@@ -53,11 +53,14 @@ export default async function HomePage() {
 
   const googleSignInEnabled =
     isFirebaseAdminConfigured() && isFirebaseClientConfigured();
+  const vercelMissingDb =
+    Boolean(process.env.VERCEL) && !isFirebaseAdminConfigured();
 
   return (
     <LoginExperience
       event={event}
       googleSignInEnabled={googleSignInEnabled}
+      vercelMissingDb={vercelMissingDb}
     />
   );
 }

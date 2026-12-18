@@ -37,11 +37,13 @@ interface LoginExperienceProps {
     instructions: string;
   };
   googleSignInEnabled: boolean;
+  vercelMissingDb?: boolean;
 }
 
 export function LoginExperience({
   event,
   googleSignInEnabled,
+  vercelMissingDb = false,
 }: LoginExperienceProps) {
   const shouldReduceMotion = useReducedMotion();
   const emailInputId = useId();
@@ -233,6 +235,19 @@ export function LoginExperience({
                 <p className="mt-1.5 text-sm text-[#10221C]/75">
                   Enter your official Hidden Brains email ID to continue.
                 </p>
+
+                {vercelMissingDb && (
+                  <div
+                    role="alert"
+                    className="mt-4 w-full rounded-xl border border-[#A61B29]/40 bg-[#A61B29]/10 p-3 text-left text-xs text-[#A61B29]"
+                  >
+                    <strong>Database Not Connected on Vercel:</strong> Add{" "}
+                    <code>SESSION_SECRET</code>, <code>FIREBASE_PROJECT_ID</code>,{" "}
+                    <code>FIREBASE_CLIENT_EMAIL</code>, and{" "}
+                    <code>FIREBASE_PRIVATE_KEY</code> in Vercel Environment
+                    Variables so logins and wishlists persist.
+                  </div>
+                )}
 
                 <form
                   onSubmit={handleEmailSubmit}
