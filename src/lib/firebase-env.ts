@@ -7,10 +7,29 @@ export function isFirebaseClientConfigured(): boolean {
   );
 }
 
+interface ServiceAccountJson {
+  project_id?: string;
+  client_email?: string;
+  private_key?: string;
+}
+
+export function getFirebaseServiceAccountFromJson(): ServiceAccountJson | null {
+  const raw =
+    process.env.FIREBASE_SERVICE_ACCOUNT?.trim() ||
+    process.env.FIREBASE_SERVICE_ACCOUNT_KEY?.trim();
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as ServiceAccountJson;
+  } catch {
+    return null;
+  }
+}
+
 export function getFirebaseProjectId(): string | undefined {
   return (
     process.env.FIREBASE_PROJECT_ID?.trim() ||
     process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID?.trim() ||
+    getFirebaseServiceAccountFromJson()?.project_id?.trim() ||
     undefined
   );
 }
@@ -27,25 +46,53 @@ export function normalizePrivateKey(raw?: string): string | undefined {
   return cleaned.replace(/\\n/g, "\n");
 }
 
+export function getFirebaseClientEmail(): string | undefined {
+  return (
+    process.env.FIREBASE_CLIENT_EMAIL?.trim() ||
+    getFirebaseServiceAccountFromJson()?.client_email?.trim() ||
+    undefined
+  );
+}
+
+export function getFirebasePrivateKey(): string | undefined {
+  return (
+    normalizePrivateKey(process.env.FIREBASE_PRIVATE_KEY) ||
+    normalizePrivateKey(getFirebaseServiceAccountFromJson()?.private_key) ||
+    undefined
+  );
+}
+
 export function isFirebaseAdminConfigured(): boolean {
   const projectId = getFirebaseProjectId();
   if (process.env.FIRESTORE_EMULATOR_HOST && projectId) {
     return true;
   }
   return Boolean(
-    projectId &&
-      process.env.FIREBASE_CLIENT_EMAIL?.trim() &&
-      normalizePrivateKey(process.env.FIREBASE_PRIVATE_KEY)
+    projectId && getFirebaseClientEmail() && getFirebasePrivateKey()
   );
 }
 
 export function getPostgresConnectionString(): string | undefined {
-  return (
+  const direct =
     process.env.POSTGRES_URL?.trim() ||
     process.env.DATABASE_URL?.trim() ||
     process.env.POSTGRES_PRISMA_URL?.trim() ||
-    undefined
-  );
+    process.env.POSTGRES_URL_NON_POOLING?.trim() ||
+    process.env.NEON_DATABASE_URL?.trim() ||
+    process.env.SUPABASE_DB_URL?.trim();
+  if (direct) return direct;
+
+  // Support custom Vercel Storage prefixes such as STORAGE_DATABASE_URL or HB_POSTGRES_URL
+  for (const [key, val] of Object.entries(process.env)) {
+    if (
+      val &&
+      (key.endsWith("_DATABASE_URL") || key.endsWith("_POSTGRES_URL")) &&
+      (val.startsWith("postgres://") || val.startsWith("postgresql://"))
+    ) {
+      return val.trim();
+    }
+  }
+  return undefined;
 }
 
 export function isPostgresConfigured(): boolean {

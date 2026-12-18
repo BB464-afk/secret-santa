@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import {
+  getFirebasePrivateKey,
+  getPostgresConnectionString,
   isFirebaseAdminConfigured,
   isFirebaseClientConfigured,
   isPersistentDatabaseConfigured,
@@ -19,9 +21,8 @@ export async function GET() {
     postgresConfigured,
     sessionSecretConfigured: Boolean(
       process.env.SESSION_SECRET ||
-        process.env.FIREBASE_PRIVATE_KEY ||
-        process.env.POSTGRES_URL ||
-        process.env.DATABASE_URL
+        getFirebasePrivateKey() ||
+        getPostgresConnectionString()
     ),
     storageMode: firebaseAdminConfigured
       ? "firestore"

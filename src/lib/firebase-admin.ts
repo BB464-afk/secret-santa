@@ -2,9 +2,10 @@ import type { App } from "firebase-admin/app";
 import type { Auth } from "firebase-admin/auth";
 import type { Firestore } from "firebase-admin/firestore";
 import {
+  getFirebaseClientEmail,
+  getFirebasePrivateKey,
   getFirebaseProjectId,
   isFirebaseAdminConfigured,
-  normalizePrivateKey,
 } from "./firebase-env";
 
 export { isFirebaseAdminConfigured };
@@ -34,8 +35,8 @@ export async function getFirebaseAdminApp(): Promise<App> {
     return cachedAdminApp;
   }
 
-  const clientEmail = process.env.FIREBASE_CLIENT_EMAIL?.trim();
-  const privateKey = normalizePrivateKey(process.env.FIREBASE_PRIVATE_KEY);
+  const clientEmail = getFirebaseClientEmail();
+  const privateKey = getFirebasePrivateKey();
 
   if (!clientEmail || !privateKey) {
     throw new Error(

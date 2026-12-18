@@ -11,8 +11,8 @@ import {
 import { getRepository } from "@/lib/db";
 import { DomainError } from "@/lib/db/repository";
 import {
+  getFirebasePrivateKey,
   getPostgresConnectionString,
-  normalizePrivateKey,
 } from "@/lib/firebase-env";
 import {
   getAdminAuth,
@@ -38,8 +38,7 @@ function getSessionSigningSecret(): string {
   }
   // Derive a consistent, strong HMAC key across serverless instances from private server DB credentials if present
   const serverCredential =
-    normalizePrivateKey(process.env.FIREBASE_PRIVATE_KEY) ||
-    getPostgresConnectionString();
+    getFirebasePrivateKey() || getPostgresConnectionString();
   if (serverCredential) {
     const derived = createHmac("sha256", "hb-secret-santa-session-key-v1")
       .update(serverCredential)
