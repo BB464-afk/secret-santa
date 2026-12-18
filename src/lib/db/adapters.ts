@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import type { Firestore } from "firebase-admin/firestore";
+import type { Pool } from "pg";
 import type {
   CollectionMap,
   CollectionName,
@@ -369,5 +370,173 @@ export class FilePersistenceAdapter implements PersistenceAdapter {
     const next = this.lockChain.then(execute, execute);
     this.lockChain = next.catch(() => undefined);
     return next;
+  }
+}
+
+/**
+ * PostgreSQL-backed transactional persistence adapter (supports Vercel Postgres,
+ * Neon, Supabase, and standard PostgreSQL via POSTGRES_URL or DATABASE_URL).
+ */
+export class PostgresPersistenceAdapter implements PersistenceAdapter {
+  private pool: Pool | null = null;
+  private schemaReady: Promise<void> | null = null;
+
+  constructor(private readonly connectionString: string) {}
+
+  private async getPool(): Promise<Pool> {
+    if (!this.pool) {
+      const { Pool: PgPool } = await import("pg");
+      const needsSsl =
+        !this.connectionString.includes("localhost") &&
+        !this.connectionString.includes("127.0.0.1") &&
+        !this.connectionString.includes("sslmode=disable");
+
+      this.pool = new PgPool({
+        connectionString: this.connectionString,
+        max: 5,
+        ssl: needsSsl ? { rejectUnauthorized: false } : undefined,
+      });
+    }
+    if (!this.schemaReady) {
+      this.schemaReady = this.pool
+        .query(
+          `CREATE TABLE IF NOT EXISTS hb_secret_santa_docs (
+            col TEXT NOT NULL,
+            id TEXT NOT NULL,
+            event_id TEXT,
+            data JSONB NOT NULL,
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            PRIMARY KEY (col, id)
+          );
+          CREATE INDEX IF NOT EXISTS idx_hb_ss_col_event
+            ON hb_secret_santa_docs (col, event_id);`
+        )
+        .then(() => undefined);
+    }
+    await this.schemaReady;
+    return this.pool;
+  }
+
+  async get<K extends CollectionName>(
+    col: K,
+    id: string
+  ): Promise<CollectionMap[K] | null> {
+    const pool = await this.getPool();
+    const res = await pool.query<{ data: CollectionMap[K] }>(
+      "SELECT data FROM hb_secret_santa_docs WHERE col = $1 AND id = $2",
+      [col, id]
+    );
+    return res.rows[0]?.data ?? null;
+  }
+
+  async listAll<K extends CollectionName>(
+    col: K
+  ): Promise<CollectionMap[K][]> {
+    const pool = await this.getPool();
+    const res = await pool.query<{ data: CollectionMap[K] }>(
+      "SELECT data FROM hb_secret_santa_docs WHERE col = $1",
+      [col]
+    );
+    return res.rows.map((r) => r.data);
+  }
+
+  async listByEvent<K extends CollectionName>(
+    col: K,
+    eventId: string
+  ): Promise<CollectionMap[K][]> {
+    const pool = await this.getPool();
+    const res = await pool.query<{ data: CollectionMap[K] }>(
+      "SELECT data FROM hb_secret_santa_docs WHERE col = $1 AND event_id = $2",
+      [col, eventId]
+    );
+    return res.rows.map((r) => r.data);
+  }
+
+  async set<K extends CollectionName>(
+    col: K,
+    id: string,
+    data: CollectionMap[K]
+  ): Promise<void> {
+    const pool = await this.getPool();
+    const eventId = (data as { eventId?: string }).eventId ?? null;
+    await pool.query(
+      `INSERT INTO hb_secret_santa_docs (col, id, event_id, data, updated_at)
+       VALUES ($1, $2, $3, $4::jsonb, NOW())
+       ON CONFLICT (col, id)
+       DO UPDATE SET event_id = EXCLUDED.event_id, data = EXCLUDED.data, updated_at = NOW()`,
+      [col, id, eventId, JSON.stringify(data)]
+    );
+  }
+
+  async runTransaction<T>(fn: (tx: TxContext) => Promise<T>): Promise<T> {
+    const pool = await this.getPool();
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query("SELECT pg_advisory_xact_lock(72682026)");
+
+      const stagedOps: Array<
+        | { type: "set"; col: CollectionName; id: string; data: unknown }
+        | { type: "delete"; col: CollectionName; id: string }
+      > = [];
+
+      const ctx: TxContext = {
+        get: async (col, id) => {
+          const res = await client.query<{ data: CollectionMap[typeof col] }>(
+            "SELECT data FROM hb_secret_santa_docs WHERE col = $1 AND id = $2",
+            [col, id]
+          );
+          return res.rows[0]?.data ?? null;
+        },
+        listByEvent: async (col, eventId) => {
+          const res = await client.query<{ data: CollectionMap[typeof col] }>(
+            "SELECT data FROM hb_secret_santa_docs WHERE col = $1 AND event_id = $2",
+            [col, eventId]
+          );
+          return res.rows.map((r) => r.data);
+        },
+        listAll: async (col) => {
+          const res = await client.query<{ data: CollectionMap[typeof col] }>(
+            "SELECT data FROM hb_secret_santa_docs WHERE col = $1",
+            [col]
+          );
+          return res.rows.map((r) => r.data);
+        },
+        set: (col, id, data) => {
+          stagedOps.push({ type: "set", col, id, data });
+        },
+        delete: (col, id) => {
+          stagedOps.push({ type: "delete", col, id });
+        },
+      };
+
+      const result = await fn(ctx);
+
+      for (const op of stagedOps) {
+        if (op.type === "set") {
+          const eventId = (op.data as { eventId?: string }).eventId ?? null;
+          await client.query(
+            `INSERT INTO hb_secret_santa_docs (col, id, event_id, data, updated_at)
+             VALUES ($1, $2, $3, $4::jsonb, NOW())
+             ON CONFLICT (col, id)
+             DO UPDATE SET event_id = EXCLUDED.event_id, data = EXCLUDED.data, updated_at = NOW()`,
+            [op.col, op.id, eventId, JSON.stringify(op.data)]
+          );
+        } else {
+          await client.query(
+            "DELETE FROM hb_secret_santa_docs WHERE col = $1 AND id = $2",
+            [op.col, op.id]
+          );
+        }
+      }
+
+      await client.query("COMMIT");
+      return result;
+    } catch (err) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      throw err;
+    } finally {
+      client.release();
+    }
   }
 }

@@ -239,13 +239,29 @@ export function LoginExperience({
                 {vercelMissingDb && (
                   <div
                     role="alert"
-                    className="mt-4 w-full rounded-xl border border-[#A61B29]/40 bg-[#A61B29]/10 p-3 text-left text-xs text-[#A61B29]"
+                    className="mt-4 w-full space-y-1.5 rounded-xl border border-[#A61B29]/40 bg-[#A61B29]/10 p-3.5 text-left text-xs text-[#A61B29]"
                   >
-                    <strong>Database Not Connected on Vercel:</strong> Add{" "}
-                    <code>SESSION_SECRET</code>, <code>FIREBASE_PROJECT_ID</code>,{" "}
-                    <code>FIREBASE_CLIENT_EMAIL</code>, and{" "}
-                    <code>FIREBASE_PRIVATE_KEY</code> in Vercel Environment
-                    Variables so logins and wishlists persist.
+                    <p className="font-bold">
+                      Database Not Connected on Vercel
+                    </p>
+                    <p className="leading-relaxed text-[#10221C]/85">
+                      Vercel has no persistent disk. Connect a database so
+                      logins and wishlists work and persist:
+                    </p>
+                    <ul className="list-disc space-y-0.5 pl-4 text-[#10221C]/85">
+                      <li>
+                        <strong>Fastest (Vercel Storage):</strong> In Vercel
+                        Dashboard → <strong>Storage → Create Database → Neon /
+                        Postgres</strong> → Connect to Project, then Redeploy.
+                      </li>
+                      <li>
+                        <strong>Or Firebase Firestore:</strong> Add{" "}
+                        <code>FIREBASE_PROJECT_ID</code>,{" "}
+                        <code>FIREBASE_CLIENT_EMAIL</code>, and{" "}
+                        <code>FIREBASE_PRIVATE_KEY</code> in Vercel Environment
+                        Variables, then Redeploy.
+                      </li>
+                    </ul>
                   </div>
                 )}
 

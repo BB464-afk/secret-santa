@@ -10,6 +10,7 @@ import { getRepository } from "@/lib/db";
 import {
   isFirebaseAdminConfigured,
   isFirebaseClientConfigured,
+  isPersistentDatabaseConfigured,
 } from "@/lib/firebase-env";
 import { LoginExperience } from "@/components/auth/LoginExperience";
 
@@ -54,7 +55,7 @@ export default async function HomePage() {
   const googleSignInEnabled =
     isFirebaseAdminConfigured() && isFirebaseClientConfigured();
   const vercelMissingDb =
-    Boolean(process.env.VERCEL) && !isFirebaseAdminConfigured();
+    Boolean(process.env.VERCEL) && !isPersistentDatabaseConfigured();
 
   return (
     <LoginExperience

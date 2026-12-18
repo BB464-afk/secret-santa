@@ -11,6 +11,10 @@ import {
 import { getRepository } from "@/lib/db";
 import { DomainError } from "@/lib/db/repository";
 import {
+  getPostgresConnectionString,
+  normalizePrivateKey,
+} from "@/lib/firebase-env";
+import {
   getAdminAuth,
   isFirebaseAdminConfigured,
 } from "@/lib/firebase-admin";
@@ -31,6 +35,17 @@ const globalForSecret = globalThis as unknown as {
 function getSessionSigningSecret(): string {
   if (process.env.SESSION_SECRET && process.env.SESSION_SECRET.length >= 16) {
     return process.env.SESSION_SECRET;
+  }
+  // Derive a consistent, strong HMAC key across serverless instances from private server DB credentials if present
+  const serverCredential =
+    normalizePrivateKey(process.env.FIREBASE_PRIVATE_KEY) ||
+    getPostgresConnectionString();
+  if (serverCredential) {
+    const derived = createHmac("sha256", "hb-secret-santa-session-key-v1")
+      .update(serverCredential)
+      .digest("hex");
+    globalForSecret.__hbSessionSecret = derived;
+    return derived;
   }
   if (globalForSecret.__hbSessionSecret) {
     return globalForSecret.__hbSessionSecret;
@@ -269,19 +284,30 @@ export async function getServerSession(): Promise<SessionUser | null> {
 
   try {
     const repo = getRepository();
-    const employee = await repo.getEmployeeByEmail(normalizedEmail);
+    let employee = await repo.getEmployeeByEmail(normalizedEmail);
+    const event = await repo.getEventConfig();
 
     if (employee && !employee.active) {
       return null;
     }
 
-    const event = await repo.getEventConfig();
     if (
       event.invitedOnlyMode &&
       role !== "SUPER_ADMIN" &&
       (!employee || !employee.invited)
     ) {
       return null;
+    }
+
+    if (!employee) {
+      const provisioned = await repo.resolveOrProvisionEmployeeOnLogin({
+        uid,
+        email: normalizedEmail,
+        name: decodedName || formatNameFromCompanyEmail(normalizedEmail),
+        photoURL: decodedPicture,
+        role,
+      });
+      employee = provisioned.employee;
     }
 
     return {

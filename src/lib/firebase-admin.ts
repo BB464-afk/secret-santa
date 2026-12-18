@@ -1,7 +1,11 @@
 import type { App } from "firebase-admin/app";
 import type { Auth } from "firebase-admin/auth";
 import type { Firestore } from "firebase-admin/firestore";
-import { isFirebaseAdminConfigured } from "./firebase-env";
+import {
+  getFirebaseProjectId,
+  isFirebaseAdminConfigured,
+  normalizePrivateKey,
+} from "./firebase-env";
 
 export { isFirebaseAdminConfigured };
 
@@ -18,10 +22,10 @@ export async function getFirebaseAdminApp(): Promise<App> {
     return cachedAdminApp;
   }
 
-  const projectId = process.env.FIREBASE_PROJECT_ID;
+  const projectId = getFirebaseProjectId();
   if (!projectId) {
     throw new Error(
-      "FIREBASE_PROJECT_ID is missing. Configure server-side Firebase Admin credentials in .env.local."
+      "FIREBASE_PROJECT_ID is missing. Configure server-side Firebase Admin credentials."
     );
   }
 
@@ -30,8 +34,8 @@ export async function getFirebaseAdminApp(): Promise<App> {
     return cachedAdminApp;
   }
 
-  const clientEmail = process.env.FIREBASE_CLIENT_EMAIL;
-  const privateKey = process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, "\n");
+  const clientEmail = process.env.FIREBASE_CLIENT_EMAIL?.trim();
+  const privateKey = normalizePrivateKey(process.env.FIREBASE_PRIVATE_KEY);
 
   if (!clientEmail || !privateKey) {
     throw new Error(

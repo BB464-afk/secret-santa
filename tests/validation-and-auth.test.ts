@@ -12,6 +12,7 @@ import {
   submitResponseSchema,
   validateWishlistUrl,
 } from "@/lib/validation";
+import { normalizePrivateKey } from "@/lib/firebase-env";
 
 describe("Company email domain & Super Admin validation", () => {
   it("accepts verified @hiddenbrains.in emails case-insensitively", () => {
@@ -116,5 +117,12 @@ describe("FilePersistenceAdapter durability", () => {
     } finally {
       await fs.rm(tmpDir, { recursive: true, force: true });
     }
+  });
+
+  it("normalizes Firebase private keys wrapped in quotes or escaped newlines", () => {
+    const raw = '"-----BEGIN PRIVATE KEY-----\\nABC\\n-----END PRIVATE KEY-----\\n"';
+    expect(normalizePrivateKey(raw)).toBe(
+      "-----BEGIN PRIVATE KEY-----\nABC\n-----END PRIVATE KEY-----\n"
+    );
   });
 });
