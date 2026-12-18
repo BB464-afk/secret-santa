@@ -6,6 +6,7 @@ import { isFirebaseAdminConfigured } from "./firebase-env";
 export { isFirebaseAdminConfigured };
 
 let cachedAdminApp: App | null = null;
+let cachedDb: Firestore | null = null;
 
 export async function getFirebaseAdminApp(): Promise<App> {
   if (cachedAdminApp) return cachedAdminApp;
@@ -59,9 +60,17 @@ export async function getAdminAuth(): Promise<Auth> {
 }
 
 export async function getAdminDb(): Promise<Firestore> {
+  if (cachedDb) return cachedDb;
   const [{ getFirestore }, app] = await Promise.all([
     import("firebase-admin/firestore"),
     getFirebaseAdminApp(),
   ]);
-  return getFirestore(app);
+  const db = getFirestore(app);
+  try {
+    db.settings({ ignoreUndefinedProperties: true });
+  } catch {
+    // Ignore if settings were already initialized on this instance
+  }
+  cachedDb = db;
+  return db;
 }

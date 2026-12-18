@@ -75,7 +75,7 @@ export class SecretSantaRepository {
       targetType: params.targetType,
       targetId: params.targetId,
       summary: params.summary,
-      metadata: params.metadata,
+      ...(params.metadata !== undefined ? { metadata: params.metadata } : {}),
       createdAt: this.nowIso(),
     };
     tx.set("auditLogs", id, entry);

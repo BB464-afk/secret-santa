@@ -1,7 +1,6 @@
 "use client";
 
 import { useId, useState } from "react";
-import { useRouter } from "next/navigation";
 import { signInWithPopup, signOut } from "firebase/auth";
 import { motion, useReducedMotion } from "framer-motion";
 import {
@@ -44,7 +43,6 @@ export function LoginExperience({
   event,
   googleSignInEnabled,
 }: LoginExperienceProps) {
-  const router = useRouter();
   const shouldReduceMotion = useReducedMotion();
   const emailInputId = useId();
   const emailErrorId = useId();
@@ -99,11 +97,10 @@ export function LoginExperience({
       }
 
       if (data.user?.role === "SUPER_ADMIN") {
-        router.push("/admin");
+        window.location.assign("/admin");
       } else {
-        router.push("/wishlist");
+        window.location.assign("/wishlist");
       }
-      router.refresh();
     } catch {
       setError("Network error while signing in. Please try again.");
       setLoading(false);
@@ -137,11 +134,10 @@ export function LoginExperience({
       }
 
       if (data.user?.role === "SUPER_ADMIN") {
-        router.push("/admin");
+        window.location.assign("/admin");
       } else {
-        router.push("/wishlist");
+        window.location.assign("/wishlist");
       }
-      router.refresh();
     } catch (err) {
       const message =
         err instanceof Error && err.message.includes("popup-closed-by-user")
